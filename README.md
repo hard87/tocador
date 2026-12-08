@@ -1,0 +1,18 @@
+# Tocador
+
+**Sua coleção de músicas esquecida, de volta à vida.**
+
+Escolha a pasta onde estão suas músicas e o Tocador organiza tudo sozinho, direto no navegador:
+
+- une artistas escritos de jeitos diferentes ("ACDC", "AC/DC", "ac - dc")
+- acha músicas repetidas e remonta coletâneas espalhadas
+- extrai as capas das tags e busca as que faltam na internet
+- transforma a coleção numa **Galáxia**: cada estrela é um artista, posicionado por época e estilo
+- rádios: Rádio Esquecida, Volta ao Mundo, Máquina do Tempo, Rádio Descoberta (prévias de artistas parecidos que você ainda não tem)
+- milhares de rádios online ao vivo
+
+🔒 Suas músicas não saem do seu computador. Nada é enviado pra servidor: o catálogo fica guardado só no seu navegador.
+
+Funciona melhor no Chrome ou no Edge. Abra em **https://tocador.officina404.com.br**.
+
+Um projeto da [Officina404](https://officina.com.br).
