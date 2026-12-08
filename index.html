@@ -4,15 +4,31 @@
 <meta charset="utf-8">
 <title>Tocador · sua coleção de músicas, de volta à vida</title>
 <meta name="description" content="Escolha sua pasta de músicas e o Tocador organiza tudo: une artistas, acha repetidas, busca capas e transforma sua coleção numa galáxia navegável. Tudo no seu navegador.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e0d0c">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tocador.officina404.com.br/">
+<meta property="og:title" content="Tocador · sua coleção de músicas, de volta à vida">
+<meta property="og:description" content="Escolha sua pasta de músicas e o Tocador organiza tudo: une artistas, acha repetidas, busca capas e transforma sua coleção numa galáxia navegável. Tudo no seu navegador.">
+<meta property="og:image" content="https://tocador.officina404.com.br/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://tocador.officina404.com.br/og.png">
 <style>
 :root{--bg:#0e0d0c;--bg2:#171513;--bg3:#211e1b;--line:#2d2925;--tx:#efe7dc;--tx2:#a99d8f;--tx3:#6f665c;--ac:#ff8a3d;--ac2:#ffb36b;--r:10px}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 input{font:inherit;color:inherit}
-#app{display:grid;grid-template-columns:220px 1fr;grid-template-rows:1fr 88px;height:100vh}
+#app{display:grid;grid-template-columns:220px 1fr;grid-template-rows:minmax(0,1fr) 88px;height:100vh;height:100dvh}
 nav{grid-row:1;background:var(--bg2);border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:2px;overflow:auto}
 .logo{font-weight:800;font-size:22px;letter-spacing:-.5px;padding:4px 10px 18px;display:flex;align-items:center;gap:8px}
 .logo i{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,var(--bg2) 18%,var(--ac) 20%,var(--ac) 30%,#3a2a1e 32%,#1b1512 70%);display:inline-block;animation:spin 3s linear infinite;animation-play-state:paused}
@@ -23,7 +39,7 @@ nav button:hover{background:var(--bg3);color:var(--tx)}
 nav button.on{background:var(--bg3);color:var(--tx);box-shadow:inset 3px 0 0 var(--ac)}
 nav .sep{height:1px;background:var(--line);margin:12px 6px}
 nav .small{font-size:12px;color:var(--tx3);padding:4px 12px}
-main{grid-row:1;overflow:auto;position:relative}
+main{grid-row:1;overflow:auto;position:relative;min-height:0}
 header{position:sticky;top:0;z-index:5;background:linear-gradient(var(--bg) 70%,transparent);padding:16px 28px 14px;display:flex;gap:12px;align-items:center}
 #q{flex:1;max-width:520px;background:var(--bg3);border:1px solid var(--line);border-radius:30px;padding:10px 18px;outline:none}
 #q:focus{border-color:var(--ac)}
@@ -113,17 +129,17 @@ body.live .bar input{opacity:.25;pointer-events:none}
 .empty{color:var(--tx3);padding:40px 0}
 
 @media(max-width:760px){
-#app{grid-template-columns:1fr;grid-template-rows:auto 1fr 132px}
+#app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto}
 nav{grid-row:1;flex-direction:row;overflow-x:auto;padding:8px 10px;gap:4px;border-right:0;border-bottom:1px solid var(--line);white-space:nowrap}
 nav .logo{padding:4px 8px;font-size:18px}nav .sep,nav .small,nav>div[style]{display:none}
 nav button{flex:none;padding:8px 10px}nav button.on{box-shadow:inset 0 -3px 0 var(--ac)}
 main{grid-row:2}header{padding:10px 14px}#view{padding:4px 14px 30px}h1{font-size:24px}
-footer{grid-column:1;grid-template-columns:1fr;grid-template-rows:auto auto;padding:8px 12px;gap:6px}
+footer{grid-column:1;grid-template-columns:1fr;grid-template-rows:auto auto;padding:8px 12px calc(10px + env(safe-area-inset-bottom));gap:6px}
 .np .cv{width:44px;height:44px}.rt{display:none}
 td.al,td.y,td.c{display:none}td.t{width:auto}td.a{width:34%}
 .hero{flex-direction:column;align-items:flex-start}.hero .cv{width:140px;height:140px}
 .grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.row-scroll{grid-auto-columns:120px}
-#queue{width:100%;bottom:132px}.tog{display:none}
+#queue{width:100%;bottom:140px}.tog{display:none}
 }
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#2a2622;border-radius:10px}
 </style>
