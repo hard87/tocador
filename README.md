@@ -16,7 +16,7 @@ Escolha a pasta onde estão suas músicas e o Tocador organiza tudo sozinho, dir
 
 Funciona melhor no Chrome ou no Edge. Abra em **https://tocador.officina404.com.br**.
 
-Um projeto da [Officina404](https://officina.com.br).
+Um projeto da [Officina404](https://officina404.com.br).
 
 ## Licença
 
