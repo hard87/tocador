@@ -1,0 +1,16 @@
+Copyright (c) 2026 Junior (github.com/hard87). Todos os direitos reservados.
+All rights reserved.
+
+Este código é disponibilizado publicamente apenas para leitura e para
+funcionar em https://tocador.officina404.com.br. Nenhuma permissão é
+concedida para copiar, modificar, distribuir, hospedar em outro endereço,
+vender ou usar este código, no todo ou em parte, sem autorização prévia
+e por escrito do autor.
+
+This source code is publicly visible for reading only. No permission is
+granted to copy, modify, distribute, host elsewhere, sell or otherwise use
+this code, in whole or in part, without prior written permission from the
+author.
+
+Exceção: os arquivos em vendor/chromaprint/ são de terceiros e seguem a
+própria licença (MIT), incluída em vendor/chromaprint/LICENSE.md.
