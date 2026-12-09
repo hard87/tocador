@@ -636,7 +636,14 @@ async function getFileFor(t){
 }
 
 // ---------- reconhecer pelo som (Chromaprint no navegador + AcoustID)
-const acoustidKey=()=>localStorage.getItem('tocador_acoustid')||'';
+// Se o site tiver um intermediário (Cloudflare Worker) com a chave guardada, ninguém precisa colar chave.
+const ACOUSTID_PROXY='';
+const acoustidKey=()=>ACOUSTID_PROXY?'proxy':(localStorage.getItem('tocador_acoustid')||'');
+async function acoustidLookup(fp,dur,key){
+  if(ACOUSTID_PROXY){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),15000);
+    try{const r=await fetch(ACOUSTID_PROXY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fingerprint:fp,duration:dur}),signal:ctl.signal});return await r.json()}finally{clearTimeout(to)}}
+  return acoustidJsonp(`https://api.acoustid.org/v2/lookup?format=jsonp&client=${encodeURIComponent(key)}&meta=recordings+releasegroups+compress&duration=${dur}&fingerprint=${encodeURIComponent(fp)}`);
+}
 const tokS=s=>new Set(norm(s).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>2&&!/^\d+$/.test(w)));
 function aplicaSom(t,m){
   const old=T.find(o=>o!==t&&o.a&&nk(o.a)===nk(m.a));
@@ -670,8 +677,8 @@ async function reconhecer(){
       const buf=await f.slice(0,bytes).arrayBuffer();let fp='';
       for await(const x of mod.processAudioFile(buf))fp=x;if(!fp)throw 'sem impressão';
       const dur=Math.round(t.d||0)||120;
-      const d=await acoustidJsonp(`https://api.acoustid.org/v2/lookup?format=jsonp&client=${encodeURIComponent(key)}&meta=recordings+releasegroups+compress&duration=${dur}&fingerprint=${encodeURIComponent(fp)}`);
-      if(d&&d.status==='error'){if(d.error&&/client|key|api/i.test(d.error.message||'')){localStorage.removeItem('tocador_acoustid');st('A chave do AcoustID não foi aceita. Confira se é uma chave de aplicativo.');break}throw d.error}
+      const d=await acoustidLookup(fp,dur,key);
+      if(d&&d.status==='error'){if(!ACOUSTID_PROXY&&d.error&&/client|key|api/i.test(d.error.message||'')){localStorage.removeItem('tocador_acoustid');st('A chave do AcoustID não foi aceita. Confira se é uma chave de aplicativo.');break}throw d.error}
       const m=melhorAcoustid(d);
       if(!m){t.som=1;nada++}
       else{const fn=t.p.split('/').pop().replace(/\.[^.]+$/,'');const ft=tokS(fn),mt=tokS(m.a+' '+m.t);
