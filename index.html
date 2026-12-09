@@ -375,9 +375,9 @@ $('#showdup').onchange=()=>{rebuild();render()};
 let gxCleanup=null;
 function galaxy(){
   const V=$('#view'),M=$('#main');
-  V.innerHTML=`<canvas id="gx"></canvas><div id="gxinfo"><h1>Galáxia</h1><p class="sub">Cada estrela é um artista. Esquerda→direita: época. Faixas: estilo. Tamanho: quantas músicas.<br>Role pra dar zoom, arraste pra navegar, clique numa estrela pra abrir, duplo clique pra tocar.</p></div><div id="gxtip"></div>`;
+  V.innerHTML=`<canvas id="gx"></canvas><div id="gxinfo"><h1>Galáxia</h1><p class="sub">Cada estrela é um artista. Esquerda→direita: época. Faixas: estilo. Tamanho: quantas músicas.<br>Role pra dar zoom, arraste pra navegar, clique numa estrela pra abrir, duplo clique pra tocar.</p><button class="btn" id="gxshare" style="pointer-events:auto;margin-top:10px">📸 Gerar minha Galáxia pra compartilhar</button></div><div id="gxtip"></div>`;
   V.style.cssText='position:absolute;left:0;right:0;top:72px;bottom:0;padding:0';
-  const cv=$('#gx'),ctx=cv.getContext('2d'),tip=$('#gxtip');
+  const cv=$('#gx'),ctx=cv.getContext('2d'),tip=$('#gxtip');$('#gxshare').onclick=mostrarCartao;
   const fams=FAMS.filter(f=>ARTISTS.some(a=>a.fam===f));
   const Y0=1932,Y1=2025;
   const stars=ARTISTS.map(a=>{const h=hue(a.a);const yr=a.y||(1934+(h%9));return{A:a,x:(Math.max(yr,1935)-Y0)/(Y1-Y0),y:(fams.indexOf(a.fam)+0.15+0.7*((h>>4)%1000)/1000)/fams.length,r:2+Math.sqrt(a.ts.length)*1.6,col:FAM_COL[a.fam]||'#888',tw:(h%628)/100}});
@@ -635,6 +635,58 @@ async function getFileFor(t){
   let h=DIR;const parts=t.p.split('/');for(const s of parts.slice(0,-1))h=await h.getDirectoryHandle(s);return(await h.getFileHandle(parts[parts.length-1])).getFile();
 }
 
+// ---------- Minha Galáxia (imagem pra compartilhar, feita toda no navegador)
+function cartaoGalaxia(){
+  const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const v=T.filter(t=>!t.x),arts=ARTISTS.filter(a=>a.a);
+  const fc={};v.forEach(t=>{if(t.fa&&t.fa!=='Sem gênero')fc[t.fa]=(fc[t.fa]||0)+1});const topF=Object.entries(fc).sort((a,b)=>b[1]-a[1]).slice(0,4);
+  const dc={};v.forEach(t=>{if(t.y)dc[Math.floor(t.y/10)*10]=(dc[Math.floor(t.y/10)*10]||0)+1});const dec=Object.entries(dc).sort((a,b)=>b[1]-a[1])[0];
+  const hrs=Math.round(v.reduce((s,t)=>s+(t.d||0),0)/3600);
+  const pa={};v.forEach(t=>{if(t.a&&plays[t.i])pa[t.a]=(pa[t.a]||0)+plays[t.i]});
+  const topA=(Object.keys(pa).length>=3?Object.entries(pa).sort((a,b)=>b[1]-a[1]).map(e=>e[0]):arts.slice().sort((a,b)=>b.ts.length-a.ts.length).map(a=>a.a)).slice(0,5);
+  // fundo
+  const bg=x.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#0b0a09');bg.addColorStop(1,'#16110d');x.fillStyle=bg;x.fillRect(0,0,W,H);
+  for(let i=0;i<220;i++){const r=k=>{const v=Math.sin(i*12.9898+k*78.233)*43758.5453;return v-Math.floor(v)};x.fillStyle=`rgba(255,255,255,${.05+r(3)*.12})`;x.beginPath();x.arc(r(1)*W,r(2)*H,.6+r(4),0,7);x.fill()}
+  // título
+  x.fillStyle='#ff8a3d';x.font='600 30px system-ui,sans-serif';x.fillText('TOCADOR',64,92);
+  x.fillStyle='#efe7dc';x.font='800 64px system-ui,sans-serif';x.fillText(NOME?`A galáxia de ${NOME}`:'Minha galáxia musical',64,166,W-128);
+  // galáxia
+  const gx=64,gy=210,gw=W-128,gh=560,fams=FAMS.filter(f=>arts.some(a=>a.fam===f)),Y0=1932,Y1=2025;
+  x.save();x.beginPath();x.roundRect(gx,gy,gw,gh,28);x.clip();x.fillStyle='rgba(255,255,255,.03)';x.fillRect(gx,gy,gw,gh);
+  const pos=a=>{const h=hue(a.a),yr=a.y||(1934+(h%9));return[gx+30+(Math.max(yr,1935)-Y0)/(Y1-Y0)*(gw-60),gy+30+(fams.indexOf(a.fam)+.15+.7*((h>>4)%1000)/1000)/fams.length*(gh-60)]};
+  for(const a of arts){const[px,py]=pos(a),r=2+Math.sqrt(a.ts.length)*1.6,col=FAM_COL[a.fam]||'#888888';
+    const g=x.createRadialGradient(px,py,0,px,py,r*2.2);g.addColorStop(0,col+'ee');g.addColorStop(.35,col+'66');g.addColorStop(1,col+'00');x.fillStyle=g;x.beginPath();x.arc(px,py,r*2.2,0,7);x.fill();
+    x.fillStyle='rgba(255,255,255,.85)';x.beginPath();x.arc(px,py,Math.max(1,r*.35),0,7);x.fill()}
+  x.font='600 20px system-ui,sans-serif';x.fillStyle='rgba(239,231,220,.95)';
+  for(const n of topA.slice(0,3)){const a=arts.find(q=>q.a===n);if(!a)continue;const[px,py]=pos(a);x.fillText(n,Math.min(px+12,gx+gw-x.measureText(n).width-12),py+7)}
+  x.font='16px system-ui,sans-serif';x.fillStyle='#6f665c';for(let y=1950;y<=2020;y+=20)x.fillText(y+'s',gx+30+(y-Y0)/(Y1-Y0)*(gw-60)-14,gy+gh-14);
+  x.restore();
+  // números
+  const num=(n,l,px,py)=>{x.fillStyle='#efe7dc';x.font='800 58px system-ui,sans-serif';x.fillText(n,px,py);x.fillStyle='#a99d8f';x.font='22px system-ui,sans-serif';x.fillText(l,px,py+32)};
+  num(v.length.toLocaleString('pt-BR'),'músicas',64,860);num(arts.length.toLocaleString('pt-BR'),'artistas',400,860);num(hrs.toLocaleString('pt-BR')+' h','de som',720,860);
+  // estilos
+  x.fillStyle='#a99d8f';x.font='600 22px system-ui,sans-serif';x.fillText('ESTILOS',64,970);
+  const tot=Object.values(fc).reduce((s,n)=>s+n,0)||1;const mx=topF.length?topF[0][1]:1;topF.forEach(([f,n],i)=>{const py=1000+i*52;x.fillStyle=FAM_COL[f];x.beginPath();x.roundRect(64,py,Math.max(12,220*n/mx),30,8);x.fill();x.fillStyle='#efe7dc';x.font='22px system-ui,sans-serif';x.fillText(`${f} · ${Math.round(n/tot*100)}%`,64+Math.max(12,220*n/mx)+14,py+23,460)});
+  // artistas
+  x.fillStyle='#a99d8f';x.font='600 22px system-ui,sans-serif';x.fillText(Object.keys(pa).length>=3?'MAIS OUVIDOS':'MAIS PRESENTES',600,970);
+  topA.forEach((n,i)=>{x.fillStyle='#ff8a3d';x.font='800 24px system-ui,sans-serif';x.fillText(i+1,600,1024+i*44);x.fillStyle='#efe7dc';x.font='24px system-ui,sans-serif';x.fillText(n,634,1024+i*44,W-634-64)});
+  // rodapé
+  x.fillStyle='#ffb36b';x.font='600 24px system-ui,sans-serif';x.fillText(dec?`Década mais forte: ${dec[0]}s`:'',64,1290);
+  x.fillStyle='#6f665c';x.textAlign='right';x.fillText('tocador.officina404.com.br',W-64,1290);
+  return c;
+}
+async function mostrarCartao(){
+  if(!T.length){toast('Escolha sua pasta de músicas primeiro');return}
+  const c=cartaoGalaxia(),url=c.toDataURL('image/png');
+  const m=document.createElement('div');m.id='cartao';m.style.cssText='position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.8);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px';
+  m.innerHTML=`<img src="${url}" style="max-height:calc(100dvh - 120px);max-width:100%;border-radius:14px;box-shadow:0 10px 40px #000"><div class="btns"><button class="btn" id="cbaixa">⬇ Baixar imagem</button>${navigator.canShare?'<button class="btn alt" id="cshare">↗ Compartilhar</button>':''}<button class="btn alt" id="cfecha">Fechar</button></div>`;
+  document.body.appendChild(m);
+  m.onclick=async e=>{
+    if(e.target===m||e.target.id==='cfecha')m.remove();
+    if(e.target.id==='cbaixa'){const a=document.createElement('a');a.href=url;a.download='minha-galaxia.png';a.click()}
+    if(e.target.id==='cshare'){const b=await new Promise(r=>c.toBlob(r,'image/png'));const f=new File([b],'minha-galaxia.png',{type:'image/png'});
+      if(navigator.canShare({files:[f]}))navigator.share({files:[f],title:'Minha galáxia musical',text:'Minha coleção de músicas virou uma galáxia: tocador.officina404.com.br'}).catch(()=>{});else toast('Este navegador não compartilha imagens; use Baixar')}};
+}
 // ---------- reconhecer pelo som (Chromaprint no navegador + AcoustID)
 // Se o site tiver um intermediário (Cloudflare Worker) com a chave guardada, ninguém precisa colar chave.
 const ACOUSTID_PROXY='';
