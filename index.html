@@ -299,7 +299,7 @@ function go(v,arg){$('#q').value='';cur={v,arg};limit=200;$('#main').scrollTop=0
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{$('#q').value='';go(b.dataset.v)});
 function trackTable(list,numbered,full){
   lastList=list;
-  const rows=list.slice(0,limit).map((t,k)=>`<tr class="tk ${t.x&&!full?'dup':''} ${Q[pos]===t?'cur':''}" data-k="${k}" data-i="${t.ix}"><td class="n">${numbered&&t.n?t.n:k+1}</td><td class="c">${cover(t)}</td><td class="t">${esc(t.t)}${t.f?` <span class="ft">feat. ${esc(t.f)}</span>`:''}${t.sg?` <span class="ft" title="Palpite do reconhecimento pelo som">· parece: ${esc(t.sg)}</span>`:''}</td><td class="a">${esc(t.a||'—')}</td><td class="al">${esc(t.al||'')}</td><td class="y">${t.y||''}</td><td class="d">${t.d?fmt(t.d):''}</td><td class="q"><button title="Tocar em seguida" data-add="${t.ix}">＋</button></td></tr>`).join('');
+  const rows=list.slice(0,limit).map((t,k)=>`<tr class="tk ${t.x&&!full?'dup':''} ${Q[pos]===t?'cur':''}" data-k="${k}" data-i="${t.ix}"><td class="n">${numbered&&t.n?t.n:k+1}</td><td class="c">${cover(t)}</td><td class="t">${esc(t.t)}${t.f?` <span class="ft">feat. ${esc(t.f)}</span>`:''}${t.sg?`<div class="ft" style="white-space:normal;margin-top:3px" title="Palpite do reconhecimento pelo som">parece: ${esc(typeof t.sg==='string'?t.sg:t.sg.a+' — '+t.sg.t)}${typeof t.sg==='object'?` <button class="chip" style="padding:2px 8px;font-size:11px" data-aceita="${t.ix}">aceitar</button>`:''}</div>`:''}</td><td class="a">${esc(t.a||'—')}</td><td class="al">${esc(t.al||'')}</td><td class="y">${t.y||''}</td><td class="d">${t.d?fmt(t.d):''}</td><td class="q"><button title="Tocar em seguida" data-add="${t.ix}">＋</button></td></tr>`).join('');
   return list.length?`<table>${rows}</table>${list.length>limit?`<button id="more">Mostrar mais (${list.length-limit} restantes)</button>`:''}`:'<p class="empty">Nada por aqui.</p>';
 }
 function markCur(){document.querySelectorAll('tr.tk').forEach(r=>r.classList.toggle('cur',Q[pos]&&+r.dataset.i===Q[pos].ix))}
@@ -359,7 +359,10 @@ function render(keepScroll){
   case 'radios':V.innerHTML=radiosView();loadRadios(cur.arg||'br');return;
   case 'pasta':h=pastaView();break;
   case 'bemvindo':h=welcomeView();break;
-  case 'revisar':{const l=T.filter(t=>t.r);h=`<h1>Para revisar</h1><p class="sub">${l.length} músicas que nem o nome nem o som identificaram. Onde aparece "parece:", o reconhecimento pelo som deu um palpite, mas o nome do arquivo não bate, então deixei pra você conferir.</p><br>`+trackTable(l);break}
+  case 'revisar':{const l=T.filter(t=>t.r||t.sg);const pend=T.filter(t=>t.r&&!t.som);
+    h=`<h1>Para revisar</h1><p class="sub">${l.length} músicas sem artista ou título confiável. O Tocador pode escutar cada uma e descobrir o que é, comparando com a base mundial do AcoustID.</p>
+    ${MODE==='web'&&pend.length&&!acoustidKey()?`<p class="sub" style="margin-top:10px">Pra isso, cole uma chave de aplicativo do AcoustID (grátis em <a href="https://acoustid.org/new-application" target="_blank" rel="noopener" style="color:var(--ac2)">acoustid.org/new-application</a>). Ela fica guardada só neste navegador.</p><input id="akey" placeholder="Chave do AcoustID" style="margin-top:8px;background:var(--bg3);border:1px solid var(--line);border-radius:30px;padding:9px 16px;outline:none;width:260px">`:''}
+    <div class="btns">${MODE==='web'&&pend.length?`<button class="btn" id="somgo">🎧 Reconhecer pelo som (${pend.length})</button>`:''}${T.some(t=>t.sg&&typeof t.sg==='object')?`<button class="btn alt" id="somall">✓ Aceitar todos os palpites</button>`:''}</div><div id="somst" class="sub" style="margin-top:10px"></div><br>`+trackTable(l);break}
   case 'galaxia':V.innerHTML='';galaxy();return;
   }
   const st=$('#main').scrollTop;V.innerHTML=h;if(keepScroll)$('#main').scrollTop=st;
@@ -632,6 +635,62 @@ async function getFileFor(t){
   let h=DIR;const parts=t.p.split('/');for(const s of parts.slice(0,-1))h=await h.getDirectoryHandle(s);return(await h.getFileHandle(parts[parts.length-1])).getFile();
 }
 
+// ---------- reconhecer pelo som (Chromaprint no navegador + AcoustID)
+const acoustidKey=()=>localStorage.getItem('tocador_acoustid')||'';
+const tokS=s=>new Set(norm(s).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>2&&!/^\d+$/.test(w)));
+function aplicaSom(t,m){
+  const old=T.find(o=>o!==t&&o.a&&nk(o.a)===nk(m.a));
+  t.a=old?old.a:m.a;t.t=m.t;if(m.al){t.al=m.al;t.ak=nk(t.a)+'||'+nk(m.al)}if(m.y&&!t.y)t.y=m.y;
+  t.fa=old?old.fa:(OV[t.a]||t.fa||'Sem gênero');t.r=0;t.som=1;delete t.sg;
+}
+async function salvaCatalogo(){try{await idb.set('lib',T.map(strip))}catch(e){}}
+function acoustidJsonp(url,ms=15000){return new Promise((res,rej)=>{const cb='_a'+(++jn),s=document.createElement('script');let to;
+  const done=(v,e)=>{clearTimeout(to);window[cb]=()=>{};s.remove();e?rej(e):res(v)};
+  window[cb]=d=>done(d);s.onerror=()=>done(null,'err');to=setTimeout(()=>done(null,'timeout'),ms);
+  s.src=url+'&jsoncallback='+cb;document.head.appendChild(s)})}
+function melhorAcoustid(d){
+  let best=null;
+  for(const r of(d&&d.results)||[]){if(r.score<0.8)continue;
+    for(const rec of r.recordings||[]){if(!rec.title||!rec.artists||!rec.artists.length)continue;
+      const rgs=(rec.releasegroups||[]).filter(g=>g.title);const rg=rgs.find(g=>g.type==='Album'&&!(g.secondarytypes||[]).length)||rgs.find(g=>g.type==='Album')||rgs[0];
+      const c={score:r.score,a:rec.artists.map(x=>x.name+(x.joinphrase||'')).join('').trim(),t:rec.title,al:rg?rg.title:''};
+      if(!best||c.score>best.score)best=c;}}
+  return best;
+}
+let somRodando=false;
+async function reconhecer(){
+  if(somRodando)return;const key=acoustidKey();if(!key){toast('Cole a chave do AcoustID primeiro');$('#akey')&&$('#akey').focus();return}
+  const st=m=>{const e=$('#somst');if(e)e.textContent=m};
+  let mod;try{mod=await import('./vendor/chromaprint/index.js')}catch(e){st('Não consegui carregar o reconhecedor neste navegador.');return}
+  const pend=T.filter(t=>t.r&&!t.som);if(!pend.length)return;
+  somRodando=true;let ok=0,palp=0,nada=0,n=0;const b=$('#somgo');if(b)b.disabled=true;
+  try{for(const t of pend){n++;st(`Escutando ${n} de ${pend.length}… ${ok} reconhecidas, ${palp} palpites`);
+    try{const f=await getFileFor(t);if(!f)throw 'sem arquivo';
+      const bytes=Math.min(f.size,Math.round(((t.b||192)*1000/8)*130)+65536);
+      const buf=await f.slice(0,bytes).arrayBuffer();let fp='';
+      for await(const x of mod.processAudioFile(buf))fp=x;if(!fp)throw 'sem impressão';
+      const dur=Math.round(t.d||0)||120;
+      const d=await acoustidJsonp(`https://api.acoustid.org/v2/lookup?format=jsonp&client=${encodeURIComponent(key)}&meta=recordings+releasegroups+compress&duration=${dur}&fingerprint=${encodeURIComponent(fp)}`);
+      if(d&&d.status==='error'){if(d.error&&/client|key|api/i.test(d.error.message||'')){localStorage.removeItem('tocador_acoustid');st('A chave do AcoustID não foi aceita. Confira se é uma chave de aplicativo.');break}throw d.error}
+      const m=melhorAcoustid(d);
+      if(!m){t.som=1;nada++}
+      else{const fn=t.p.split('/').pop().replace(/\.[^.]+$/,'');const ft=tokS(fn),mt=tokS(m.a+' '+m.t);
+        const informativo=[...ft].some(w=>!/^(faixa|track|audiotrack|unknown|untitled|musica|mp3)$/.test(w));
+        const concorda=[...mt].some(w=>ft.has(w));
+        if(!informativo||concorda){aplicaSom(t,m);ok++}else{t.sg={a:m.a,t:m.t,al:m.al};t.som=1;palp++}}
+    }catch(e){if(e==='sem permissão'){st('Preciso que você reabra a pasta pra eu escutar as músicas.');break}t.som=1;nada++}
+    if(n%10===0)await salvaCatalogo();await sleep(350)}}
+  finally{somRodando=false;await salvaCatalogo();initLib();footInfo();
+    toast(`Reconhecimento: ${ok} identificadas, ${palp} palpites pra você conferir`);render(true);
+    st(`Pronto: ${ok} identificadas, ${palp} palpites, ${nada} sem resposta.`)}
+}
+document.addEventListener('change',e=>{if(e.target.id==='akey'){const v=e.target.value.trim();if(v){localStorage.setItem('tocador_acoustid',v);toast('Chave guardada neste navegador')}}});
+document.addEventListener('click',async e=>{
+  if(e.target.closest('#somgo')){const k=$('#akey');if(k&&k.value.trim())localStorage.setItem('tocador_acoustid',k.value.trim());reconhecer();return}
+  if(e.target.closest('#somall')){let n=0;for(const t of T)if(t.sg&&typeof t.sg==='object'){aplicaSom(t,t.sg);n++}await salvaCatalogo();initLib();toast(`${n} palpites aceitos`);render(true);return}
+  const a=e.target.closest('[data-aceita]');if(a){e.stopPropagation();const t=T[+a.dataset.aceita];if(t&&t.sg&&typeof t.sg==='object'){aplicaSom(t,t.sg);await salvaCatalogo();initLib();toast(`Agora é ${t.a} — ${t.t}`);render(true)}}
+},true);
+
 // ---------- telas de pasta / boas-vindas
 const PRIV='Suas músicas não saem do seu computador: o Tocador lê a pasta direto no navegador e guarda o catálogo só aqui.';
 function welcomeView(){return `<div style="max-width:720px;margin:40px auto 0">
@@ -652,7 +711,7 @@ async function runScan(entries){
   COVERS={};const t0=Date.now();
   const cat=await scanEntries(entries,(n,tot)=>{const p=$('#sp');if(p){p.textContent=`${n.toLocaleString('pt-BR')} de ${tot.toLocaleString('pt-BR')} músicas`;$('#sb').style.width=(n/tot*100)+'%'}});
   T=cat;try{await idb.set('lib',T.map(strip));await idb.set('covers',COVERS)}catch(e){}
-  initLib();toast(`Pronto: ${T.length} músicas, ${ARTISTS.length} artistas em ${Math.round((Date.now()-t0)/1000)}s`);footInfo();go('inicio');setTimeout(coverJob,1500);
+  initLib();{const nr=T.filter(t=>t.r).length;toast(`Pronto: ${T.length} músicas, ${ARTISTS.length} artistas em ${Math.round((Date.now()-t0)/1000)}s`+(nr?` · ${nr} sem nome: dá pra reconhecer pelo som em Para revisar`:''))};footInfo();go('inicio');setTimeout(coverJob,1500);
 }
 async function pickFolder(){
   if(window.showDirectoryPicker){let d;try{d=await showDirectoryPicker({id:'musicas',mode:'read'})}catch(e){return}

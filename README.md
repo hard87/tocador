@@ -7,6 +7,7 @@ Escolha a pasta onde estão suas músicas e o Tocador organiza tudo sozinho, dir
 - une artistas escritos de jeitos diferentes ("ACDC", "AC/DC", "ac - dc")
 - acha músicas repetidas e remonta coletâneas espalhadas
 - extrai as capas das tags e busca as que faltam na internet
+- reconhece pelo som as músicas sem nome (impressão digital do áudio feita no navegador com [Chromaprint](https://github.com/acoustid/chromaprint), consultada no [AcoustID](https://acoustid.org); cada pessoa usa a própria chave grátis)
 - transforma a coleção numa **Galáxia**: cada estrela é um artista, posicionado por época e estilo
 - rádios: Rádio Esquecida, Volta ao Mundo, Máquina do Tempo, Rádio Descoberta (prévias de artistas parecidos que você ainda não tem)
 - milhares de rádios online ao vivo
