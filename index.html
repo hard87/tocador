@@ -141,6 +141,19 @@ td.al,td.y,td.c{display:none}td.t{width:auto}td.a{width:34%}
 .grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.row-scroll{grid-auto-columns:120px}
 #queue{width:100%;bottom:140px}.tog{display:none}
 }
+#slpmenu{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px;z-index:40;display:flex;flex-direction:column;gap:4px;min-width:220px;box-shadow:0 10px 30px #000a}
+#slpmenu b{padding:4px 10px 8px;color:var(--tx2);font-size:13px}#slpmenu button{text-align:left;padding:9px 12px;border-radius:8px}#slpmenu button:hover{background:var(--bg3)}
+#slp.on{color:var(--ac2)}
+@media(max-width:760px){#slpmenu{bottom:calc(150px + env(safe-area-inset-bottom))}}
+#fs{position:fixed;inset:0;z-index:60;background:#0b0a09;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;overflow:hidden}
+#fs .fsbg{position:absolute;inset:-60px;background:var(--fsbg) center/cover;filter:blur(60px) brightness(.35);z-index:-1}
+#fs .fsh{position:absolute;top:22px;right:30px;font-size:42px;font-weight:700;color:var(--tx);opacity:.9;font-variant-numeric:tabular-nums}
+#fs .fsc{width:min(52vh,72vw);height:min(52vh,72vw);border-radius:18px;background:linear-gradient(135deg,#3a2a1c,#14100c) center/cover;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:800;color:#fff8;box-shadow:0 20px 60px #000c}
+#fs .fst{font-size:clamp(26px,4.5vw,54px);font-weight:800;max-width:90vw;line-height:1.1}
+#fs .fsa{font-size:clamp(16px,2.2vw,26px);color:var(--tx2);max-width:90vw}
+#fs .fsb{display:flex;gap:26px;margin-top:8px}#fs .fsb button{font-size:34px;width:74px;height:74px;border-radius:50%;background:#ffffff14}#fs .fsb .fspp{background:var(--ac);color:#111}
+#fs .fss{color:var(--ac2);font-size:16px;min-height:20px}
+#fs .fsx{position:absolute;top:22px;left:24px;font-size:22px;width:46px;height:46px;border-radius:50%;background:#ffffff14}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#2a2622;border-radius:10px}
 </style>
 </head>
@@ -175,11 +188,13 @@ td.al,td.y,td.c{display:none}td.t{width:auto}td.a{width:34%}
   <div class="np"><div class="cv" id="npc"></div><div><b id="npt">Nada tocando</b><small id="npa">Escolha algo pra ouvir</small></div></div>
   <div class="ctl">
     <div class="bt">
+      <button id="slp" title="Timer pra dormir">⏾</button>
       <button id="sh" title="Aleatório (S)">⤨</button>
       <button id="pv" title="Anterior">⏮</button>
       <button id="pp" title="Tocar/pausar (espaço)">▶</button>
       <button id="nx" title="Próxima">⏭</button>
       <button id="rp" title="Repetir (R)">↻</button>
+      <button id="fsb" title="Tela cheia (F)">⛶</button>
     </div>
     <div class="bar"><span id="tc">0:00</span><input type="range" id="seek" min="0" max="1000" value="0"><span id="td">0:00</span></div>
   </div>
@@ -243,12 +258,12 @@ function load(playNow){
   const t=Q[pos];if(!t)return;
   if(t.url||MODE==='local'){au.src=src(t);if(playNow)au.play().catch(()=>{})}
   else{const my=++loadSeq;getFileFor(t).then(f=>{if(my!==loadSeq)return;if(!f)throw 0;if(curBlob)URL.revokeObjectURL(curBlob);curBlob=URL.createObjectURL(f);au.src=curBlob;if(playNow)au.play().catch(()=>{})}).catch(()=>{toast('Preciso que você reabra sua pasta de músicas pra tocar');go('pasta')})}
-  $('#npc').outerHTML=cover(t,'cv').replace('class="cv"','class="cv" id="npc"');
+  $('#npc').outerHTML=cover(t,'cv',t.live?t.t:undefined).replace('class="cv"','class="cv" id="npc"');
   $('#npt').textContent=t.t+(t.f?' (feat. '+t.f+')':'');$('#npa').textContent=t.live?'📻 AO VIVO · '+(t.a||''):[t.a||'Artista desconhecido',t.al,t.y,t.w?'prévia de 30s':''].filter(Boolean).join(' · ');
-  document.body.classList.toggle('live',!!t.live);if(t.live&&t.uuid)rbFetch('/json/url/'+t.uuid).catch(()=>{});
+  document.body.classList.toggle('live',!!t.live);lembraRadio(t);if(t.live&&t.uuid)rbFetch('/json/url/'+t.uuid).catch(()=>{});
   document.title=t.t+' · '+(t.a||'')+' — Tocador';
   if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:t.t,artist:t.a||'',album:t.al||'',artwork:t.img?[{src:t.img}]:t.c?[{src:capa(t.c),sizes:'320x320',type:'image/jpeg'}]:[]})}
-  markCur();renderQueue();
+  markCur();renderQueue();if(typeof pintaFS==='function')pintaFS();
 }
 function counted(t){if(t.w)return;plays[t.i]=(plays[t.i]||0)+1;lastPlayed[t.i]=Date.now();store.set('plays',plays);store.set('last',lastPlayed)}
 let countedId=null;
@@ -428,7 +443,7 @@ const RB=['https://de1.api.radio-browser.info','https://fi1.api.radio-browser.in
 async function rbFetch(path){for(let i=0;i<RB.length;i++){const b=RB[(rbi+i)%RB.length];try{const r=await fetch(b+path,{signal:AbortSignal.timeout(8000)});if(r.ok){rbi=(rbi+i)%RB.length;return await r.json()}}catch(e){}}throw 'sem resposta'}
 const RCATS=[['br','🇧🇷 Brasil em alta'],['mundo','🌎 Mundo em alta'],['fav','★ Favoritas'],['rock','Rock'],['classic rock','Rock clássico'],['mpb','MPB'],['sertanejo','Sertanejo'],['samba','Samba'],['jazz','Jazz'],['blues','Blues'],['metal','Metal'],['pop','Pop'],['electronic','Eletrônica'],['reggae','Reggae'],['80s','Anos 80'],['70s','Anos 70'],['lofi','Lo-fi'],['gospel','Gospel'],['classical','Clássica']];
 let STATIONS=[],FAV=store.get('radios_fav',[]);
-function radiosView(){return `<h1>Rádios online</h1><p class="sub">Milhares de rádios ao vivo, do mundo todo, tocando aqui mesmo. Clique pra ouvir, ★ pra favoritar.</p><br>
+function radiosView(){return `<h1>Rádios online</h1><p class="sub">Milhares de rádios ao vivo, do mundo todo, tocando aqui mesmo. Clique pra ouvir, ★ pra favoritar.</p>${radiosTopo()}
   <div style="display:flex;gap:10px;margin-bottom:14px"><input id="rq" placeholder="Buscar rádio pelo nome, cidade ou estilo…" style="flex:1;max-width:420px;background:var(--bg3);border:1px solid var(--line);border-radius:30px;padding:9px 16px;outline:none"></div>
   <div class="chips">${RCATS.map(([k,l])=>`<button class="chip" data-rcat="${esc(k)}">${esc(l)}</button>`).join('')}</div><br><div id="rlist"><p class="empty">Carregando rádios…</p></div>`}
 const stOf=x=>({w:1,live:1,uuid:x.stationuuid,t:x.name.trim(),a:[x.state,x.country].filter(Boolean).join(', '),url:x.url_resolved||x.url,img:x.favicon||'',tags:(x.tags||'').split(',').slice(0,3).join(' · '),br:x.bitrate,raw:x});
@@ -436,6 +451,7 @@ async function loadRadios(cat){
   const L=$('#rlist');if(!L)return;L.innerHTML='<p class="empty">Carregando rádios…</p>';
   try{let d;const base='/json/stations/search?hidebroken=true&order=clickcount&reverse=true&limit=80';
     if(cat==='fav'){STATIONS=FAV.map(stOf);}
+    else if(cat.startsWith('m:')){STATIONS=(await moodStations(cat.slice(2))).map(stOf)}
     else{if(cat==='br')d=await rbFetch(base+'&countrycode=BR');else if(cat==='mundo')d=await rbFetch(base);else if(cat.startsWith('q:'))d=await rbFetch(base+'&name='+encodeURIComponent(cat.slice(2)));else d=await rbFetch(base+'&tag='+encodeURIComponent(cat));
       const seen=new Set();STATIONS=d.filter(x=>(x.url_resolved||x.url)&&!seen.has(x.name.trim().toLowerCase())&&seen.add(x.name.trim().toLowerCase())).map(stOf)}
     if(!$('#rlist'))return;
@@ -444,6 +460,71 @@ async function loadRadios(cat){
 }
 function toggleFav(k){const x=STATIONS[k];const i=FAV.findIndex(f=>f.stationuuid===x.uuid);if(i>=0)FAV.splice(i,1);else FAV.push(x.raw);store.set('radios_fav',FAV);toast(i>=0?'Removida das favoritas':'★ Favoritada: '+x.t)}
 let rqT;document.addEventListener('input',e=>{if(e.target.id!=='rq')return;clearTimeout(rqT);rqT=setTimeout(()=>{const v=e.target.value.trim();cur.arg=v?'q:'+v:'br';loadRadios(cur.arg)},400)});
+// ---------- pacote rádio: timer pra dormir, últimas ouvidas, clima, tela cheia
+let REC=store.get('radios_rec',[]);
+function lembraRadio(t){if(!t.live||!t.raw)return;REC=[t.raw,...REC.filter(r=>r.stationuuid!==t.raw.stationuuid)].slice(0,12);store.set('radios_rec',REC)}
+const MOODS=[
+  ['trabalhar','💻 Pra trabalhar','Lo-fi, chillout e instrumental, sem anúncio gritando.',['lofi','chillout','instrumental']],
+  ['estrada','🚗 Pra estrada','Rock clássico e hits pra cantar junto.',['classic rock','rock','80s']],
+  ['relaxar','🌿 Pra relaxar','Jazz suave, bossa nova e acústico.',['smooth jazz','bossa nova','acoustic']],
+  ['festa','🎉 Pra festa','Dance, pop e hits do momento.',['dance','pop','hits']],
+  ['dormir','🌙 Pra dormir','Ambient, piano e sons calmos. Combina com o timer pra dormir.',['ambient','sleep','piano']],
+  ['nostalgia','📼 Nostalgia','Anos 60, 70, 80 e 90.',['oldies','70s','80s','90s']],
+  ['brasil','🇧🇷 Brasilidades','MPB, samba, forró e sertanejo raiz.',['mpb','samba','forro','sertanejo']],
+  ['noticias','📰 Notícias e esporte','Jornalismo e futebol ao vivo do Brasil.',['news','esportes','futebol','jornalismo']]];
+async function moodStations(id){
+  const m=MOODS.find(x=>x[0]===id);if(!m)return[];
+  const base='/json/stations/search?hidebroken=true&order=clickcount&reverse=true&limit=40&tag=';
+  const lists=await Promise.all(m[3].map(tg=>rbFetch(base+encodeURIComponent(tg)+(id==='noticias'||id==='brasil'?'&countrycode=BR':'')).catch(()=>[])));
+  const seen=new Set(),all=[];for(const l of lists)for(const x of l){const k=x.name.trim().toLowerCase();if((x.url_resolved||x.url)&&!seen.has(k)){seen.add(k);all.push(x)}}
+  return all.sort((a,b)=>(b.clickcount||0)-(a.clickcount||0)).slice(0,60);
+}
+function radiosTopo(){
+  const fav=FAV.length?`<h2>Suas favoritas</h2><div class="row-scroll">${FAV.map((r,k)=>{const x=stOf(r);return `<button class="tile" data-favp="${k}">${cover(x.img?x:{a:x.t},'cv',x.t)}<b>${esc(x.t)}</b><small>${esc(x.a||'')}</small></button>`}).join('')}</div>`:'';
+  const rec=REC.length?`<h2>Continuar ouvindo</h2><div class="row-scroll">${REC.slice(0,8).map((r,k)=>{const x=stOf(r);return `<button class="tile" data-rec="${k}">${cover(x.img?x:{a:x.t},'cv',x.t)}<b>${esc(x.t)}</b><small>${esc(x.a||'')}</small></button>`}).join('')}</div>`:'';
+  return fav+rec+`<h2>Pro seu momento</h2><div class="cards">${MOODS.map(([id,l,d])=>`<button class="card" data-rcat="m:${id}"><b>${l}</b><small>${d}</small></button>`).join('')}</div><h2>Todas as rádios</h2>`;
+}
+document.addEventListener('click',e=>{const r=e.target.closest('[data-rec],[data-favp]');if(r){e.stopPropagation();const fv=r.dataset.favp!=null,k=+(fv?r.dataset.favp:r.dataset.rec);const l=(fv?FAV:REC).map(stOf);setQueue(l,k);toast('📻 '+l[k].t);return}
+  const m=e.target.closest('[data-rcat^="m:"]');if(m)setTimeout(()=>{const L=$('#rlist');L&&L.scrollIntoView({behavior:'smooth',block:'start'})},50)},true);
+
+// timer pra dormir
+let sleepAt=0,sleepT=null,sleepFim=false,sleepTick=null;
+function pintaSleep(){const b=$('#slp');if(!b)return;b.classList.toggle('on',!!(sleepAt||sleepFim));
+  b.title=sleepFim?'Timer: para no fim desta música':sleepAt?`Timer: desliga em ${Math.max(1,Math.ceil((sleepAt-Date.now())/60000))} min`:'Timer pra dormir';
+  b.textContent=sleepAt?'⏾'+Math.max(1,Math.ceil((sleepAt-Date.now())/60000)):'⏾'}
+function cancelaSleep(){clearTimeout(sleepT);clearInterval(sleepTick);sleepAt=0;sleepFim=false;pintaSleep()}
+async function dorme(){const v0=au.volume;for(let i=20;i>=0;i--){au.volume=v0*i/20;await sleep(1000)}au.pause();au.volume=v0;cancelaSleep();toast('⏾ Boa noite! O Tocador desligou.')}
+function setSleep(min){cancelaSleep();if(min==='fim'){sleepFim=true;toast('⏾ Para no fim desta música');pintaSleep();return}if(!min){toast('Timer desligado');return}
+  sleepAt=Date.now()+min*60000;sleepT=setTimeout(dorme,min*60000-20000);sleepTick=setInterval(pintaSleep,30000);pintaSleep();toast(`⏾ Desliga sozinho em ${min} minutos`)}
+au.addEventListener('ended',e=>{if(sleepFim){e.stopImmediatePropagation();cancelaSleep();toast('⏾ Boa noite!')}},true);
+function menuSleep(){let m=$('#slpmenu');if(m){m.remove();return}m=document.createElement('div');m.id='slpmenu';
+  const live=Q[pos]&&Q[pos].live;
+  m.innerHTML=`<b>Timer pra dormir</b>${[15,30,45,60,90].map(n=>`<button data-slp="${n}">${n} minutos</button>`).join('')}${live?'':'<button data-slp="fim">No fim desta música</button>'}${sleepAt||sleepFim?'<button data-slp="0">Desligar timer</button>':''}`;
+  document.body.appendChild(m);m.onclick=e=>{const b=e.target.closest('[data-slp]');if(!b)return;setSleep(b.dataset.slp==='fim'?'fim':+b.dataset.slp);m.remove()}}
+document.addEventListener('pointerdown',e=>{const m=$('#slpmenu');if(m&&!m.contains(e.target)&&!e.target.closest('#slp'))m.remove()});
+
+// tela cheia
+let wake=null,fsTick=null;
+function pintaFS(){const f=$('#fs');if(!f)return;const t=Q[pos];
+  const url=t?(t.img||(t.c&&capa(t.c))||(t.al&&WEB[akey(t)])||WEB[rkey(t)]||''):'';
+  f.querySelector('.fsc').style.backgroundImage=url?`url('${url.replace(/'/g,"\\'")}')`:'';f.querySelector('.fsc').textContent=url?'':(t?((t.live?t.t:t.a)||t.t||'?').trim().slice(0,1).toUpperCase():'♪');
+  f.querySelector('.fst').textContent=t?t.t:'Nada tocando';f.querySelector('.fsa').textContent=t?(t.live?'📻 AO VIVO · '+(t.a||''):[t.a,t.al,t.y].filter(Boolean).join(' · ')):'';
+  f.querySelector('.fspp').textContent=au.paused?'▶':'❚❚';
+  const d=new Date();f.querySelector('.fsh').textContent=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  f.querySelector('.fss').textContent=sleepAt?`⏾ desliga em ${Math.max(1,Math.ceil((sleepAt-Date.now())/60000))} min`:sleepFim?'⏾ para no fim desta música':'';
+  f.style.setProperty('--fsbg',url?`url('${url.replace(/'/g,"\\'")}')`:'none')}
+async function abreFS(){if($('#fs'))return fechaFS();
+  const f=document.createElement('div');f.id='fs';f.innerHTML=`<div class="fsbg"></div><div class="fsh"></div><div class="fsc cv"></div><div class="fst"></div><div class="fsa"></div><div class="fsb"><button class="fspv">⏮</button><button class="fspp">▶</button><button class="fsnx">⏭</button></div><div class="fss"></div><button class="fsx" title="Sair (Esc)">✕</button>`;
+  document.body.appendChild(f);pintaFS();fsTick=setInterval(pintaFS,1000);
+  f.onclick=e=>{if(e.target.closest('.fspp'))toggle();else if(e.target.closest('.fsnx'))next();else if(e.target.closest('.fspv'))prev();else if(e.target.closest('.fsx'))fechaFS();setTimeout(pintaFS,50)};
+  try{if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen()}catch(e){}
+  try{if(navigator.wakeLock)wake=await navigator.wakeLock.request('screen')}catch(e){}}
+function fechaFS(){clearInterval(fsTick);$('#fs')&&$('#fs').remove();try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}try{wake&&wake.release()}catch(e){}wake=null}
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('#fs'))fechaFS()});
+document.addEventListener('visibilitychange',async()=>{if($('#fs')&&document.visibilityState==='visible'&&navigator.wakeLock){try{wake=await navigator.wakeLock.request('screen')}catch(e){}}});
+document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;if(e.key==='Escape'&&$('#fs'))fechaFS();else if((e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey)abreFS()});
+au.addEventListener('play',pintaFS);au.addEventListener('pause',pintaFS);
+$('#slp').onclick=menuSleep;$('#fsb').onclick=abreFS;
 // ---------- descobrir (Deezer: parecidos + prévias de 30s)
 const dzId={};
 async function deezerArtist(name){if(name in dzId)return dzId[name];const d=await jsonp('https://api.deezer.com/search/artist?output=jsonp&limit=5&q='+encodeURIComponent(name));const r=(d.data||[]).find(x=>nk(x.name)===nk(name))||(d.data||[]).find(x=>same(x.name,name));return dzId[name]=r?r.id:null}
@@ -756,7 +837,7 @@ function welcomeView(){return `<div style="max-width:720px;margin:40px auto 0">
   <div class="logo" style="font-size:40px;padding:0 0 10px"><i style="width:38px;height:38px"></i>Tocador</div>
   <h1 style="font-size:38px;line-height:1.15">Sua coleção de músicas esquecida,<br>de volta à vida.</h1>
   <p class="sub" style="font-size:16px;margin-top:12px">Escolha a pasta onde estão suas músicas. O Tocador organiza tudo sozinho: une artistas escritos de jeitos diferentes, acha repetidas, agrupa coletâneas, busca capas e transforma sua coleção numa galáxia que dá pra navegar.</p>
-  <div class="btns" style="margin-top:24px"><button class="btn" id="pick">📁 Escolher pasta de músicas</button><button class="btn alt" data-go="radios">📻 Só ouvir rádios</button></div>
+  <div class="btns" style="margin-top:24px"><button class="btn" id="pick">📁 Escolher pasta de músicas</button><button class="btn alt" data-go="radios">📻 Só ouvir rádios</button>${REC[0]?`<button class="btn alt" data-rec="0">▶ Voltar pra ${esc(REC[0].name.trim())}</button>`:''}</div>
   <p class="sub" style="margin-top:18px;font-size:13px">🔒 ${PRIV}</p>
   <p class="sub" style="font-size:12px;color:var(--tx3);margin-top:6px">Funciona melhor no Chrome ou no Edge no computador. MP3 com tags fica perfeito; M4A, FLAC, OGG e WAV também tocam.</p></div>`}
 function pastaView(){const tem=T.length;return `<h1>Minha pasta</h1><p class="sub">${tem?`${T.length.toLocaleString('pt-BR')} músicas no catálogo${DIR?` · pasta "${esc(DIR.name)}"`:''}.`:'Nenhuma pasta escolhida ainda.'}</p>
