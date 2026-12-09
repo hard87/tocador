@@ -1,6 +1,6 @@
 // Cloudflare Worker: intermediário do Tocador para o AcoustID.
 // A chave fica guardada como segredo (ACOUSTID_KEY) no painel da Cloudflare, nunca no site.
-const ORIGENS = ['https://tocador.officina404.com.br', 'http://localhost:8080', 'http://127.0.0.1:8080'];
+const ORIGENS = ['https://tocador.officina404.com.br'];
 
 export default {
   async fetch(req, env) {
